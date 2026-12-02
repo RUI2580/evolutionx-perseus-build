@@ -1,0 +1,123 @@
+name: EvolutionX MIX 3 (perseus) split build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+env:
+  TOP: /home/runner/work/evolutionx/source
+
+jobs:
+  sync:
+    name: Phase 1 sync
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3 python3-pip openjdk-17-jdk rsync unzip zip
+          pip3 install --upgrade pip
+      - name: Restore source cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.TOP }}
+          key: evx-src-bka-${{ github.sha }}
+          restore-keys: evx-src-bka-
+      - name: Prepare manifest with perseus device tree
+        run: |
+          mkdir -p "${{ env.TOP }}"
+          cd "${{ env.TOP }}"
+          git clone --depth 1 -b bka https://github.com/Evolution-X/manifest.git manifest
+          sed -i 's|fetch=".."|fetch="https://github.com/"|' manifest/default.xml
+          python3 - <<'PY'
+p = "manifest/default.xml"
+s = open(p).read()
+extra = '''
+  <project path="device/xiaomi/perseus" name="Evolution-X-Devices/device_xiaomi_perseus" remote="github" />
+  <project path="vendor/xiaomi/perseus" name="Evolution-X-Devices/vendor_xiaomi_perseus" remote="github" />
+  <project path="device/xiaomi/sdm845-common" name="Evolution-X-Devices/device_xiaomi_sdm845-common" remote="github" />
+'''
+s = s.replace("</manifest>", extra + "</manifest>")
+open(p, "w").write(s)
+PY
+      - name: repo init
+        run: |
+          cd "${{ env.TOP }}"
+          repo init -u ./manifest -b bka --git-lfs
+      - name: repo sync
+        run: |
+          cd "${{ env.TOP }}"
+          repo sync -c -j$(nproc) --force-sync --no-clone-bundle --no-tags
+      - name: Save source cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.TOP }}
+          key: evx-src-bka-${{ github.sha }}
+
+  build:
+    name: Phase 2 build
+    needs: sync
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3 python3-pip openjdk-17-jdk rsync unzip zip
+      - name: Restore source cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.TOP }}
+          key: evx-src-bka-${{ github.sha }}
+          restore-keys: evx-src-bka-
+      - name: Sync source
+        run: |
+          if [ ! -f "${{ env.TOP }}/.repo/manifest.xml" ]; then
+            mkdir -p "${{ env.TOP }}"
+            cd "${{ env.TOP }}"
+            git clone --depth 1 -b bka https://github.com/Evolution-X/manifest.git manifest
+            sed -i 's|fetch=".."|fetch="https://github.com/"|' manifest/default.xml
+            python3 - <<'PY'
+p = "manifest/default.xml"
+s = open(p).read()
+extra = '''
+  <project path="device/xiaomi/perseus" name="Evolution-X-Devices/device_xiaomi_perseus" remote="github" />
+  <project path="vendor/xiaomi/perseus" name="Evolution-X-Devices/vendor_xiaomi_perseus" remote="github" />
+  <project path="device/xiaomi/sdm845-common" name="Evolution-X-Devices/device_xiaomi_sdm845-common" remote="github" />
+'''
+s = s.replace("</manifest>", extra + "</manifest>")
+open(p, "w").write(s)
+PY
+            repo init -u ./manifest -b bka --git-lfs
+          fi
+          cd "${{ env.TOP }}"
+          repo sync -c -j$(nproc) --force-sync --no-clone-bundle --no-tags
+      - name: Lunch perseus
+        run: |
+          cd "${{ env.TOP }}"
+          . build/envsetup.sh
+          lunch lineage_perseus-bp4a-userdebug
+      - name: Build
+        run: |
+          cd "${{ env.TOP }}"
+          source build/envsetup.sh
+          lunch lineage_perseus-bp4a-userdebug
+          m evolution -j$(nproc)
+      - name: Save out cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.TOP }}/out
+          key: evx-out-bka-${{ github.sha }}
+      - name: Upload ROM
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evolutionx-perseus-rom
+          path: ${{ env.TOP }}/out/target/product/perseus/*.zip
+          if-no-files-found: warn
