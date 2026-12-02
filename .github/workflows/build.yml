@@ -14,53 +14,40 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h /
       - name: Install deps
         run: |
           sudo apt-get update
           sudo apt-get install -y python3 python3-pip openjdk-17-jdk rsync unzip zip repo git-lfs
-
-      - name: Prepare manifest with perseus device tree
+      - name: repo init
         run: |
           mkdir -p "$TOP"
           cd "$TOP"
-          git clone -b bka https://github.com/Evolution-X/manifest.git manifest
-          sed -i 's|fetch=".."|fetch="https://github.com/"|' manifest/default.xml
-          python3 << 'PYEOF'
-          p = "manifest/default.xml"
-          s = open(p).read()
-          extra = '''
-  <project path="device/xiaomi/perseus" name="Evolution-X-Devices/device_xiaomi_perseus" remote="github" />
-  <project path="vendor/xiaomi/perseus" name="Evolution-X-Devices/vendor_xiaomi_perseus" remote="github" />
-  <project path="device/xiaomi/sdm845-common" name="Evolution-X-Devices/device_xiaomi_sdm845-common" remote="github" />
-          '''
-          s = s.replace("</manifest>", extra + "</manifest>")
-          open(p, "w").write(s)
-          print("manifest patched")
-          PYEOF
-
-      - name: repo init
+          repo init -u https://github.com/Evolution-X/manifest -b bka --git-lfs
+      - name: Clone perseus device trees
         run: |
           cd "$TOP"
-          repo init -u ./manifest -b bka --git-lfs
-
+          git clone -b bka https://github.com/Evolution-X-Devices/device_xiaomi_perseus.git device/xiaomi/perseus
+          git clone -b bka https://github.com/Evolution-X-Devices/vendor_xiaomi_perseus.git vendor/xiaomi/perseus
+          git clone -b bka https://github.com/Evolution-X-Devices/device_xiaomi_sdm845-common.git device/xiaomi/sdm845-common
       - name: repo sync
         run: |
           cd "$TOP"
           repo sync -c -j4 --force-sync --no-clone-bundle --no-tags
-
       - name: Build
         run: |
           cd "$TOP"
           source build/envsetup.sh
           lunch lineage_perseus-bp4a-userdebug
           m evolution -j3
-
       - name: Upload ROM
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: evolutionx-perseus-rom
-          path: |
-            ${{ env.TOP }}/out/target/product/perseus/*.zip
+          path: ${{ env.TOP }}/out/target/product/perseus/*.zip
           if-no-files-found: warn
           compression-level: 0
