@@ -27,18 +27,18 @@ jobs:
         run: |
           mkdir -p "$TOP"
           cd "$TOP"
-          repo init -u https://github.com/Evolution-X/manifest -b bka --git-lfs
+          repo init -u https://github.com/Evolution-X/manifest -b bka --git-lfs --depth=1
       - name: Clone perseus device trees
         run: |
           cd "$TOP"
           git clone --depth 1 -b bka https://github.com/Evolution-X-Devices/device_xiaomi_perseus.git device/xiaomi/perseus
           git clone --depth 1 -b bka https://github.com/Evolution-X-Devices/vendor_xiaomi_perseus.git vendor/xiaomi/perseus
           git clone --depth 1 -b bka https://github.com/Evolution-X-Devices/device_xiaomi_sdm845-common.git device/xiaomi/sdm845-common
-      - name: repo sync (shallow)
+      - name: repo sync
         run: |
           cd "$TOP"
           df -h /
-          repo sync -c --depth=1 -j2 --force-sync --no-clone-bundle --no-tags
+          repo sync -c -j2 --force-sync --no-clone-bundle --no-tags
           df -h /
           du -sh .repo 2>/dev/null || true
       - name: Build
