@@ -34,19 +34,46 @@ jobs:
           git clone --depth 1 -b bka https://github.com/Evolution-X-Devices/device_xiaomi_perseus.git device/xiaomi/perseus
           git clone --depth 1 -b bka https://github.com/Evolution-X-Devices/vendor_xiaomi_perseus.git vendor/xiaomi/perseus
           git clone --depth 1 -b bka https://github.com/Evolution-X-Devices/device_xiaomi_sdm845-common.git device/xiaomi/sdm845-common
-      - name: repo sync
+      - name: repo sync (background, quiet)
         run: |
           cd "$TOP"
-          df -h /
-          repo sync -c -j2 --force-sync --no-clone-bundle --no-tags
-          df -h /
-          du -sh .repo 2>/dev/null || true
+          df -h / | tail -1
+          repo sync -c -j2 --force-sync --no-clone-bundle --no-tags > /tmp/sync.log 2>&1 &
+          PID=$!
+          while kill -0 $PID 2>/dev/null; do
+            sleep 120
+            if kill -0 $PID 2>/dev/null; then
+              echo "sync running | log=$(wc -c < /tmp/sync.log)B | disk=$(df -h / | tail -1 | awk '{print $4" free"}')"
+            fi
+          done
+          wait $PID; RC=$?
+          echo "sync_rc=$RC"
+          df -h / | tail -1
+          echo '--- sync.log tail 60 ---'
+          tail -60 /tmp/sync.log
+          exit $RC
+      - name: Upload sync log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sync-log
+          path: /tmp/sync.log
+          if-no-files-found: warn
+          compression-level: 0
       - name: Build
         run: |
           cd "$TOP"
           source build/envsetup.sh
           lunch lineage_perseus-bp4a-userdebug
-          m evolution -j3
+          m evolution -j3 2>&1 | tee /tmp/build.log | grep -vE '^\s*(\[|find|host |target )' | tail -n 5; echo BUILD_PIPE_DONE
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: /tmp/build.log
+          if-no-files-found: warn
+          compression-level: 0
       - name: Upload ROM
         if: always()
         uses: actions/upload-artifact@v4
