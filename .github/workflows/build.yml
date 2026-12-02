@@ -33,16 +33,16 @@ jobs:
           git clone --depth 1 -b bka https://github.com/Evolution-X/manifest.git manifest
           sed -i 's|fetch=".."|fetch="https://github.com/"|' manifest/default.xml
           python3 - <<'PY'
-p = "manifest/default.xml"
-s = open(p).read()
-extra = '''
-  <project path="device/xiaomi/perseus" name="Evolution-X-Devices/device_xiaomi_perseus" remote="github" />
-  <project path="vendor/xiaomi/perseus" name="Evolution-X-Devices/vendor_xiaomi_perseus" remote="github" />
-  <project path="device/xiaomi/sdm845-common" name="Evolution-X-Devices/device_xiaomi_sdm845-common" remote="github" />
-'''
-s = s.replace("</manifest>", extra + "</manifest>")
-open(p, "w").write(s)
-PY
+          p = "manifest/default.xml"
+          s = open(p).read()
+          extra = '''
+            <project path="device/xiaomi/perseus" name="Evolution-X-Devices/device_xiaomi_perseus" remote="github" />
+            <project path="vendor/xiaomi/perseus" name="Evolution-X-Devices/vendor_xiaomi_perseus" remote="github" />
+            <project path="device/xiaomi/sdm845-common" name="Evolution-X-Devices/device_xiaomi_sdm845-common" remote="github" />
+          '''
+          s = s.replace("</manifest>", extra + "</manifest>")
+          open(p, "w").write(s)
+          PY
       - name: repo init
         run: |
           cd "${{ env.TOP }}"
@@ -83,16 +83,16 @@ PY
             git clone --depth 1 -b bka https://github.com/Evolution-X/manifest.git manifest
             sed -i 's|fetch=".."|fetch="https://github.com/"|' manifest/default.xml
             python3 - <<'PY'
-p = "manifest/default.xml"
-s = open(p).read()
-extra = '''
-  <project path="device/xiaomi/perseus" name="Evolution-X-Devices/device_xiaomi_perseus" remote="github" />
-  <project path="vendor/xiaomi/perseus" name="Evolution-X-Devices/vendor_xiaomi_perseus" remote="github" />
-  <project path="device/xiaomi/sdm845-common" name="Evolution-X-Devices/device_xiaomi_sdm845-common" remote="github" />
-'''
-s = s.replace("</manifest>", extra + "</manifest>")
-open(p, "w").write(s)
-PY
+          p = "manifest/default.xml"
+          s = open(p).read()
+          extra = '''
+            <project path="device/xiaomi/perseus" name="Evolution-X-Devices/device_xiaomi_perseus" remote="github" />
+            <project path="vendor/xiaomi/perseus" name="Evolution-X-Devices/vendor_xiaomi_perseus" remote="github" />
+            <project path="device/xiaomi/sdm845-common" name="Evolution-X-Devices/device_xiaomi_sdm845-common" remote="github" />
+          '''
+          s = s.replace("</manifest>", extra + "</manifest>")
+          open(p, "w").write(s)
+          PY
             repo init -u ./manifest -b bka --git-lfs
           fi
           cd "${{ env.TOP }}"
