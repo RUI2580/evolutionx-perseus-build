@@ -13,6 +13,9 @@ jobs:
     name: sync and build
     runs-on: ubuntu-latest
     timeout-minutes: 360
+    permissions:
+      contents: read
+      issues: write
     steps:
       - name: Deep disk cleanup
         run: |
@@ -37,8 +40,6 @@ jobs:
           git clone --depth 1 -b bka https://github.com/Evolution-X-Devices/vendor_xiaomi_perseus.git vendor/xiaomi/perseus
           git clone --depth 1 -b bka https://github.com/Evolution-X-Devices/device_xiaomi_sdm845-common.git device/xiaomi/sdm845-common
       - name: repo sync with issue heartbeat
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           cd "$TOP"
           repo sync -c -j2 --force-sync --no-clone-bundle --no-tags > /tmp/sync.log 2>&1 &
@@ -51,11 +52,11 @@ jobs:
               DISK=$(df -h / | tail -1)
               MEM=$(free -m | awk '/Mem/{print $3"/"$2"MB"}')
               LOGSZ=$(wc -c < /tmp/sync.log)
-              gh api 'repos/RUI2580/evolutionx-perseus-build/issues/1/comments' -X POST -f body="hb $N: alive disk=[$DISK] mem=$MEM synclog=${LOGSZ}B" 2>/dev/null || true
+              gh api 'repos/RUI2580/evolutionx-perseus-build/issues/1/comments' -X POST -f body="hb $N: alive disk=[$DISK] mem=$MEM synclog=${LOGSZ}B" || echo "hb $N post failed"
             fi
           done
           wait $PID; RC=$?
-          gh api 'repos/RUI2580/evolutionx-perseus-build/issues/1/comments' -X POST -f body="sync finished rc=$RC after $N heartbeats" 2>/dev/null || true
+          gh api 'repos/RUI2580/evolutionx-perseus-build/issues/1/comments' -X POST -f body="sync finished rc=$RC after $N heartbeats" || true
           tail -40 /tmp/sync.log
           exit $RC
       - name: Build
