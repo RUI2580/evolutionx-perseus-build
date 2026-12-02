@@ -30,7 +30,7 @@ jobs:
         run: |
           mkdir -p "${{ env.TOP }}"
           cd "${{ env.TOP }}"
-          git clone --depth 1 -b bka https://github.com/Evolution-X/manifest.git manifest
+          [ -d manifest/.git ] || git clone --depth 1 -b bka https://github.com/Evolution-X/manifest.git manifest
           sed -i 's|fetch=".."|fetch="https://github.com/"|' manifest/default.xml
           python3 - <<'PY'
           p = "manifest/default.xml"
@@ -80,7 +80,7 @@ jobs:
           if [ ! -f "${{ env.TOP }}/.repo/manifest.xml" ]; then
             mkdir -p "${{ env.TOP }}"
             cd "${{ env.TOP }}"
-            git clone --depth 1 -b bka https://github.com/Evolution-X/manifest.git manifest
+            [ -d manifest/.git ] || git clone --depth 1 -b bka https://github.com/Evolution-X/manifest.git manifest
             sed -i 's|fetch=".."|fetch="https://github.com/"|' manifest/default.xml
             python3 - <<'PY'
           p = "manifest/default.xml"
