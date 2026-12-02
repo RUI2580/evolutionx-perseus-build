@@ -18,14 +18,11 @@ jobs:
       contents: read
       issues: write
     steps:
-      - name: Self-test heartbeat channel
+      - name: Post note
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          CODE=$(curl -sS -o /tmp/st.json -w '%{http_code}' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -d '{"body":"selftest: heartbeat channel OK"}' "$API")
-          echo "selftest http_code=$CODE"
-          head -c 200 /tmp/st.json; echo
-          if [ "$CODE" != "201" ]; then echo "::error::heartbeat channel broken (http $CODE), abort before sync to save quota"; exit 1; fi
+          curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -d '{"body":"v11 start: after sync, delete .repo to free disk for out/"}' "$API" >/dev/null || true
       - name: Deep disk cleanup
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/local/.ghcup /usr/share/swift /usr/local/graalvm || true
@@ -48,36 +45,55 @@ jobs:
           git clone --depth 1 -b bka https://github.com/Evolution-X-Devices/device_xiaomi_perseus.git device/xiaomi/perseus
           git clone --depth 1 -b bka https://github.com/Evolution-X-Devices/vendor_xiaomi_perseus.git vendor/xiaomi/perseus
           git clone --depth 1 -b bka https://github.com/Evolution-X-Devices/device_xiaomi_sdm845-common.git device/xiaomi/sdm845-common
-      - name: repo sync with curl heartbeat
+      - name: repo sync
+        run: |
+          cd "$TOP"
+          repo sync -c -j2 --force-sync --no-clone-bundle --no-tags > /tmp/sync.log 2>&1
+          RC=$?
+          echo "sync_rc=$RC"
+          df -h / | tail -1
+          exit $RC
+      - name: Free disk - delete .repo git objects
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd "$TOP"
-          repo sync -c -j2 --force-sync --no-clone-bundle --no-tags > /tmp/sync.log 2>&1 &
+          du -sh .repo 2>/dev/null | tee /tmp/du.txt
+          rm -rf .repo/project-objects .repo/projects .repo/manifests/.git .repo/gitlink_repos 2>/dev/null || true
+          du -sh .repo 2>/dev/null | tee -a /tmp/du.txt
+          df -h / | tail -1 | tee -a /tmp/du.txt
+          curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" --data-binary @<(python3 -c "import json;print(json.dumps({'body':'after .repo cleanup: '+open('/tmp/du.txt').read()}))") "$API" >/dev/null || true
+      - name: Build with heartbeat
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$TOP"
+          ( source build/envsetup.sh && lunch lineage_perseus-bp4a-userdebug && m evolution -j3 ) > /tmp/build.log 2>&1 &
           PID=$!
           N=0
           while kill -0 $PID 2>/dev/null; do
-            sleep 60
+            sleep 180
             N=$((N+1))
             if kill -0 $PID 2>/dev/null; then
               D=$(df -h / | tail -1 | awk '{print $4}')
               M=$(free -m | awk '/Mem/{print $3"/"$2}')
-              L=$(wc -c < /tmp/sync.log)
-              BODY="hb $N: alive disk_free=$D mem=${M}MB synclog=${L}B"
-              C=$(curl -sS -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -d "{\"body\":\"$BODY\"}" "$API")
-              echo "hb $N -> http $C ($BODY)"
+              L=$(wc -c < /tmp/build.log)
+              BODY="build-hb $N: alive disk_free=$D mem=${M}MB buildlog=${L}B"
+              curl -sS -o /dev/null -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -d "{\"body\":\"$BODY\"}" "$API" || true
             fi
           done
           wait $PID; RC=$?
-          curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -d "{\"body\":\"sync finished rc=$RC after $N heartbeats\"}" "$API" || true
-          tail -40 /tmp/sync.log
+          curl -sS -o /dev/null -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -d "{\"body\":\"build finished rc=$RC after $N heartbeats\"}" "$API" || true
+          tail -60 /tmp/build.log
           exit $RC
-      - name: Build
-        run: |
-          cd "$TOP"
-          source build/envsetup.sh
-          lunch lineage_perseus-bp4a-userdebug
-          m evolution -j3
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: /tmp/build.log
+          if-no-files-found: warn
+          compression-level: 0
       - name: Upload ROM
         if: always()
         uses: actions/upload-artifact@v4
