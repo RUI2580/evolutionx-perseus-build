@@ -31,27 +31,19 @@ jobs:
       - name: Clone perseus device trees
         run: |
           cd "$TOP"
-          git clone -b bka https://github.com/Evolution-X-Devices/device_xiaomi_perseus.git device/xiaomi/perseus
-          git clone -b bka https://github.com/Evolution-X-Devices/vendor_xiaomi_perseus.git vendor/xiaomi/perseus
-          git clone -b bka https://github.com/Evolution-X-Devices/device_xiaomi_sdm845-common.git device/xiaomi/sdm845-common
-      - name: repo sync
+          git clone --depth 1 -b bka https://github.com/Evolution-X-Devices/device_xiaomi_perseus.git device/xiaomi/perseus
+          git clone --depth 1 -b bka https://github.com/Evolution-X-Devices/vendor_xiaomi_perseus.git vendor/xiaomi/perseus
+          git clone --depth 1 -b bka https://github.com/Evolution-X-Devices/device_xiaomi_sdm845-common.git device/xiaomi/sdm845-common
+      - name: repo sync (shallow)
         run: |
           cd "$TOP"
           df -h /
-          repo sync -c -j2 --force-sync --no-clone-bundle --no-tags --retry-fetches=3 || {
-            echo '=== sync failed, diag ==='
-            df -h /
-            free -m
-            dmesg | tail -30 || true
-            echo '=== retry once ==='
-            repo sync -c -j2 --force-sync --no-clone-bundle --no-tags --retry-fetches=5
-          }
+          repo sync -c --depth=1 -j2 --force-sync --no-clone-bundle --no-tags
           df -h /
-          du -sh .repo out 2>/dev/null || true
+          du -sh .repo 2>/dev/null || true
       - name: Build
         run: |
           cd "$TOP"
-          df -h /
           source build/envsetup.sh
           lunch lineage_perseus-bp4a-userdebug
           m evolution -j3
