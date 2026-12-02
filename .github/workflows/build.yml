@@ -16,7 +16,8 @@ jobs:
     steps:
       - name: Free disk space
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /usr/share/swift || true
+          sudo docker image prune --all --force || true
           df -h /
       - name: Install deps
         run: |
@@ -36,10 +37,21 @@ jobs:
       - name: repo sync
         run: |
           cd "$TOP"
-          repo sync -c -j4 --force-sync --no-clone-bundle --no-tags
+          df -h /
+          repo sync -c -j2 --force-sync --no-clone-bundle --no-tags --retry-fetches=3 || {
+            echo '=== sync failed, diag ==='
+            df -h /
+            free -m
+            dmesg | tail -30 || true
+            echo '=== retry once ==='
+            repo sync -c -j2 --force-sync --no-clone-bundle --no-tags --retry-fetches=5
+          }
+          df -h /
+          du -sh .repo out 2>/dev/null || true
       - name: Build
         run: |
           cd "$TOP"
+          df -h /
           source build/envsetup.sh
           lunch lineage_perseus-bp4a-userdebug
           m evolution -j3
