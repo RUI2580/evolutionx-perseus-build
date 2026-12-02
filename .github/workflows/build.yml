@@ -20,7 +20,7 @@ jobs:
           sudo rm -rf "$HOME/.cargo" "$HOME/.nuget" "$HOME/.rustup" || true
           sudo docker system prune -af || true
           sudo apt-get clean || true
-          df -h / | tail -1 | tee /tmp/progress.txt
+          df -h / | tail -1
       - name: Install deps
         run: |
           sudo apt-get update
@@ -30,66 +30,34 @@ jobs:
           mkdir -p "$TOP"
           cd "$TOP"
           repo init -u https://github.com/Evolution-X/manifest -b bka --git-lfs --depth=1
-          repo list -p > /tmp/all_projects.txt
-          wc -l /tmp/all_projects.txt
-          grep -E '^(external/|prebuilts/)' /tmp/all_projects.txt > /tmp/g_big.txt || true
-          grep -E '^(frameworks/|packages/|hardware/)' /tmp/all_projects.txt > /tmp/g_mid.txt || true
-          grep -vE '^(external/|prebuilts/|frameworks/|packages/|hardware/)' /tmp/all_projects.txt > /tmp/g_rest.txt || true
-          wc -l /tmp/g_big.txt /tmp/g_mid.txt /tmp/g_rest.txt
       - name: Clone perseus device trees
         run: |
           cd "$TOP"
           git clone --depth 1 -b bka https://github.com/Evolution-X-Devices/device_xiaomi_perseus.git device/xiaomi/perseus
           git clone --depth 1 -b bka https://github.com/Evolution-X-Devices/vendor_xiaomi_perseus.git vendor/xiaomi/perseus
           git clone --depth 1 -b bka https://github.com/Evolution-X-Devices/device_xiaomi_sdm845-common.git device/xiaomi/sdm845-common
-      - name: Sync group rest
+      - name: repo sync with issue heartbeat
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           cd "$TOP"
-          repo sync -c -j2 --force-sync --no-clone-bundle --no-tags $(cat /tmp/g_rest.txt)
-          df -h / | tail -1 | tee -a /tmp/progress.txt
-          echo 'rest_done' >> /tmp/progress.txt
-      - name: Heartbeat rest
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: hb-1-rest
-          path: /tmp/progress.txt
-          if-no-files-found: warn
-          compression-level: 0
-      - name: Sync group mid
-        run: |
-          cd "$TOP"
-          repo sync -c -j2 --force-sync --no-clone-bundle --no-tags $(cat /tmp/g_mid.txt)
-          df -h / | tail -1 | tee -a /tmp/progress.txt
-          echo 'mid_done' >> /tmp/progress.txt
-      - name: Heartbeat mid
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: hb-2-mid
-          path: /tmp/progress.txt
-          if-no-files-found: warn
-          compression-level: 0
-      - name: Sync group big
-        run: |
-          cd "$TOP"
-          repo sync -c -j2 --force-sync --no-clone-bundle --no-tags $(cat /tmp/g_big.txt)
-          df -h / | tail -1 | tee -a /tmp/progress.txt
-          echo 'big_done' >> /tmp/progress.txt
-      - name: Heartbeat big
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: hb-3-big
-          path: /tmp/progress.txt
-          if-no-files-found: warn
-          compression-level: 0
-      - name: Final sync check
-        run: |
-          cd "$TOP"
-          repo sync -c -j2 --force-sync --no-clone-bundle --no-tags
-          df -h / | tail -1 | tee -a /tmp/progress.txt
-          echo 'sync_all_done' >> /tmp/progress.txt
+          repo sync -c -j2 --force-sync --no-clone-bundle --no-tags > /tmp/sync.log 2>&1 &
+          PID=$!
+          N=0
+          while kill -0 $PID 2>/dev/null; do
+            sleep 120
+            N=$((N+1))
+            if kill -0 $PID 2>/dev/null; then
+              DISK=$(df -h / | tail -1)
+              MEM=$(free -m | awk '/Mem/{print $3"/"$2"MB"}')
+              LOGSZ=$(wc -c < /tmp/sync.log)
+              gh api 'repos/RUI2580/evolutionx-perseus-build/issues/1/comments' -X POST -f body="hb $N: alive disk=[$DISK] mem=$MEM synclog=${LOGSZ}B" 2>/dev/null || true
+            fi
+          done
+          wait $PID; RC=$?
+          gh api 'repos/RUI2580/evolutionx-perseus-build/issues/1/comments' -X POST -f body="sync finished rc=$RC after $N heartbeats" 2>/dev/null || true
+          tail -40 /tmp/sync.log
+          exit $RC
       - name: Build
         run: |
           cd "$TOP"
