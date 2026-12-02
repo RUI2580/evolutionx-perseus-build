@@ -18,7 +18,7 @@ jobs:
       - name: Install deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3 python3-pip openjdk-17-jdk rsync unzip zip
+          sudo apt-get install -y python3 python3-pip openjdk-17-jdk rsync unzip zip repo git-lfs
           pip3 install --upgrade pip
       - name: Restore source cache
         uses: actions/cache@v4
@@ -68,7 +68,7 @@ jobs:
       - name: Install deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3 python3-pip openjdk-17-jdk rsync unzip zip
+          sudo apt-get install -y python3 python3-pip openjdk-17-jdk rsync unzip zip repo git-lfs
       - name: Restore source cache
         uses: actions/cache@v4
         with:
