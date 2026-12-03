@@ -20,7 +20,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -d '{"body":"v19 start: plan B plus restore three earlier fixes (v18 dropped them)led agent), scope cut to image targets, GOGC=40, -j2 keep-going"}' "$API" >/dev/null || true
+          curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -d '{"body":"v20 start: install ccache + drop keep-going (soong_ui rejects it)"}' "$API" >/dev/null || true
       - name: Deep disk cleanup
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/local/.ghcup /usr/share/swift /usr/local/graalvm || true
@@ -31,7 +31,7 @@ jobs:
       - name: Install deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3 python3-pip openjdk-17-jdk rsync unzip zip repo git-lfs
+          sudo apt-get install -y python3 python3-pip openjdk-17-jdk rsync unzip zip repo git-lfs ccache
       - name: repo init
         run: |
           mkdir -p "$TOP"
@@ -103,7 +103,7 @@ jobs:
         run: |
           cd "$TOP"
           post() { curl -sS -o /dev/null -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -d "{\"body\":\"$1\"}" "$API" || true; }
-          ( source build/envsetup.sh && lunch lineage_perseus-bp4a-userdebug && make -j2 --keep-going systemimage vendorimage bootimage vendorbootimage dtboimage vbmetaimage superimage ) > /tmp/build.log 2>&1 &
+          ( source build/envsetup.sh && lunch lineage_perseus-bp4a-userdebug && make -j2 systemimage vendorimage bootimage vendorbootimage dtboimage vbmetaimage superimage ) > /tmp/build.log 2>&1 &
           PID=$!
           N=0
           while kill -0 $PID 2>/dev/null; do
