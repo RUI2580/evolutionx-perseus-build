@@ -20,7 +20,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -d '{"body":"v18 start: plan B - no swap (thrash killed agent), scope cut to image targets, GOGC=40, -j2 keep-going"}' "$API" >/dev/null || true
+          curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -d '{"body":"v19 start: plan B plus restore three earlier fixes (v18 dropped them)led agent), scope cut to image targets, GOGC=40, -j2 keep-going"}' "$API" >/dev/null || true
       - name: Deep disk cleanup
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/local/.ghcup /usr/share/swift /usr/local/graalvm || true
@@ -43,6 +43,10 @@ jobs:
           git clone --depth 1 -b bka https://github.com/Evolution-X-Devices/device_xiaomi_perseus.git device/xiaomi/perseus
           git clone --depth 1 -b bka https://github.com/Evolution-X-Devices/vendor_xiaomi_perseus.git vendor/xiaomi/perseus
           git clone --depth 1 -b bka https://github.com/Evolution-X-Devices/device_xiaomi_sdm845-common.git device/xiaomi/sdm845-common
+          git clone --depth 1 -b bka https://github.com/Evolution-X-Devices/vendor_xiaomi_sdm845-common.git vendor/xiaomi/sdm845-common
+          git clone --depth 1 -b lineage-23.2 https://github.com/LineageOS/android_hardware_xiaomi.git hardware/xiaomi
+          test -f vendor/xiaomi/sdm845-common/sdm845-common-vendor.mk || { echo MISSING_VENDOR_SDM845_COMMON; exit 1; }
+          test -f hardware/xiaomi/Android.bp || { echo MISSING_HARDWARE_XIAOMI; exit 1; }
       - name: repo sync with heartbeat and gc-retry
         env:
           GH_TOKEN: ${{ github.token }}
@@ -80,6 +84,18 @@ jobs:
           du -sh .repo 2>/dev/null | tee -a /tmp/du.txt
           df -h / | tail -1 | tee -a /tmp/du.txt
           curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" --data-binary @<(python3 -c "import json;print(json.dumps({'body':'after .repo cleanup: '+open('/tmp/du.txt').read()}))") "$API" >/dev/null || true
+      - name: Provide missing vendor/lineage device matrix
+        env:
+          GH_TOKEN: "{{ github.token }}"
+        run: |
+          cd "$TOP"
+          mkdir -p vendor/lineage/config
+          F=vendor/lineage/config/device_framework_matrix.xml
+          if [ ! -s "$F" ]; then
+            curl -fsSL https://raw.githubusercontent.com/LineageOS/android_vendor_lineage/lineage-22.2/config/device_framework_matrix.xml -o "$F" || true
+          fi
+          if [ ! -s "$F" ]; then echo MISSING_MATRIX_FILE; exit 1; fi
+          wc -c "$F"
       - name: Build images only (plan B)
         env:
           GH_TOKEN: ${{ github.token }}
